@@ -10,7 +10,7 @@
 #hotbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px}.slot{width:52px;height:52px;border-radius:8px;border:3px solid rgba(255,255,255,.7);background:rgba(20,28,40,.72);display:grid;place-items:center;position:relative;pointer-events:auto}.slot.active{border-color:#fff;background:rgba(255,214,92,.88);transform:translateY(-4px)}.cube{width:30px;height:30px;border:2px solid rgba(0,0,0,.2);box-shadow:inset 5px 5px rgba(255,255,255,.25)}.slot b{position:absolute;right:4px;bottom:2px;font-size:11px}.key{position:absolute;top:-11px;left:4px;font-size:9px;color:#ddd}
 #help{position:absolute;left:20px;bottom:22px;font-size:12px;line-height:1.6;background:rgba(20,32,50,.58);padding:8px 10px;border-radius:8px}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(rgba(77,168,255,.15),rgba(20,60,100,.55));z-index:5}.card{width:min(420px,calc(100% - 40px));text-align:center;color:white;text-shadow:0 3px 5px rgba(0,0,0,.55)}.logo{font-size:72px;line-height:.8;font-weight:1000;letter-spacing:-5px;margin-bottom:28px}.logo span{color:#74a53c}.card p{margin:0 0 20px;font-weight:bold}button{border:0;border-radius:10px;padding:14px 24px;font-size:17px;font-weight:bold;color:white;background:#6da63d;box-shadow:0 5px 0 #3d6824;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 2px 0 #3d6824}
-.touch{display:none;position:absolute;pointer-events:auto}.joy{left:22px;bottom:95px;width:118px;height:118px;border-radius:50%;background:rgba(20,32,50,.25);border:2px solid rgba(255,255,255,.25)}#knob{position:absolute;width:50px;height:50px;border-radius:50%;left:34px;top:34px;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.6)}#jump{right:28px;bottom:100px;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.6);display:grid;place-items:center;font-size:25px}
+.touch{display:none;position:absolute;pointer-events:auto}.joy{left:22px;bottom:95px;width:118px;height:118px;border-radius:50%;background:rgba(20,32,50,.25);border:2px solid rgba(255,255,255,.25)}#knob{position:absolute;width:50px;height:50px;border-radius:50%;left:34px;top:34px;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.6)}#jump{right:28px;bottom:100px;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.6);display:grid;place-items:center;font-size:25px}#mine{right:28px;bottom:184px;width:66px;height:66px;border-radius:16px;background:rgba(35,48,65,.55);border:2px solid rgba(255,255,255,.55);display:grid;place-items:center;font-size:24px}#mine.place{background:rgba(104,166,60,.72)}
 @media(max-width:800px),(pointer:coarse){#help{display:none}.touch{display:block}.slot{width:43px;height:43px}.slot .cube{width:24px;height:24px}.key{display:none}#hotbar{bottom:18px}#title{font-size:16px}#pos{display:none}}
 </style>
 </head>
@@ -20,7 +20,7 @@
 <div id="title" class="badge">BLOCKWORLD</div><div id="pos" class="badge"></div><div id="cross"></div>
 <div id="help" class="badge">WASD bewegen · Maus schauen<br>Linksklick abbauen · Rechtsklick bauen · Leertaste springen · 1–5 wählen</div>
 <div id="hotbar"></div>
-<div class="touch joy" id="joy"><div id="knob"></div></div><div class="touch" id="jump">↑</div>
+<div class="touch joy" id="joy"><div id="knob"></div></div><div class="touch" id="mine">⛏</div><div class="touch" id="jump">↑</div>
 </div>
 <div id="start"><div class="card"><div class="logo">BLOCK<span>WORLD</span></div><p>Baue deine eigene Welt</p><button id="play">SPIELEN</button></div></div>
 <script>
@@ -34,7 +34,7 @@ for(let x=-14;x<=14;x++)for(let z=-14;z<=14;z++){let h=1+Math.floor(1.5*Math.sin
 for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)if(Math.abs(x)==3||Math.abs(z)==3)for(let y=1;y<=3;y++)blocks.set(key(x,y,z),3);
 for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)blocks.set(key(x,4,z),3);
 for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)blocks.delete(key(x,1,z));
-let px=0,py=5,pz=9,vx=0,vy=0,vz=0,ground=false;
+let px=0,py=5,pz=9,vx=0,vy=0,vz=0,ground=false,mobilePlace=false;
 // Keep the spawn area open and make the first view face the landscape.
 yaw=-0.12; pitch=-0.08;
 const hot=document.getElementById('hotbar');types.forEach((t,i)=>{let s=document.createElement('div');s.className='slot'+(i===0?' active':'');s.innerHTML=`<span class="key">${i+1}</span><div class="cube" style="background:${t[1]}"></div><b>${i===selected?'64':''}</b>`;s.onclick=()=>select(i);hot.appendChild(s)});
@@ -71,6 +71,17 @@ document.getElementById('play').onclick=()=>{document.getElementById('start').st
 const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');let joyId=null,joyBase;
 joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyBase=[e.clientX,e.clientY];joyEl.setPointerCapture(e.pointerId)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let dx=e.clientX-joyBase[0],dy=e.clientY-joyBase[1];let m=Math.hypot(dx,dy),n=Math.max(34,m);dx=dx/n*34;dy=dy/n*34;joy.x=dx/34;joy.y=dy/34;knob.style.transform=`translate(${dx}px,${dy}px)`});function joyoff(e){if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;knob.style.transform=''}}joyEl.addEventListener('pointerup',joyoff);joyEl.addEventListener('pointercancel',joyoff);
 document.getElementById('jump').addEventListener('pointerdown',()=>keys.space=true);document.getElementById('jump').addEventListener('pointerup',()=>keys.space=false);
+const mineBtn=document.getElementById('mine');
+mineBtn.addEventListener('pointerdown',e=>{
+  e.stopPropagation();
+  let r=ray(); if(r){
+    if(mobilePlace){
+      let dx=-Math.sin(yaw)*Math.cos(pitch),dy=-Math.sin(pitch),dz=-Math.cos(yaw)*Math.cos(pitch);
+      let bx=Math.round(r.x-dx*.35),by=Math.round(r.y-dy*.35),bz=Math.round(r.z-dz*.35);
+      if(get(bx,by,bz)===undefined && !collision(bx,by,bz))blocks.set(key(bx,by,bz),selected);
+    }else{blocks.delete(key(r.x,r.y,r.z))}
+  }
+});
 canvas.addEventListener('touchstart',e=>{if(e.touches.length&&e.touches[0].clientX>innerWidth*.35){touchLook={x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,dy:0}}},{passive:true});canvas.addEventListener('touchmove',e=>{if(touchLook){let t=e.touches[0];touchLook.dx=t.clientX-touchLook.x;touchLook.dy=t.clientY-touchLook.y;touchLook.x=t.clientX;touchLook.y=t.clientY}},{passive:true});canvas.addEventListener('touchend',()=>touchLook=null);
 </script>
 </body>
