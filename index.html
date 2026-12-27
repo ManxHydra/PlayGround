@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blockworld</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#87c7ff;font-family:Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #000}#title{position:absolute;top:18px;left:20px;font-weight:900;font-size:20px}.badge{background:rgba(20,32,50,.72);border:2px solid rgba(255,255,255,.18);border-radius:12px;padding:7px 10px}#pos{position:absolute;top:18px;right:20px;font-size:12px}#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%)}#cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.9);box-shadow:0 1px 2px #000}#cross:before{left:8px;top:0;width:2px;height:18px}#cross:after{left:0;top:8px;width:18px;height:2px}
+#hotbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px}.slot{width:52px;height:52px;border-radius:8px;border:3px solid rgba(255,255,255,.7);background:rgba(20,28,40,.72);display:grid;place-items:center;position:relative;pointer-events:auto}.slot.active{border-color:#fff;background:rgba(255,214,92,.88);transform:translateY(-4px)}.cube{width:30px;height:30px;border:2px solid rgba(0,0,0,.2);box-shadow:inset 5px 5px rgba(255,255,255,.25)}.slot b{position:absolute;right:4px;bottom:2px;font-size:11px}.key{position:absolute;top:-11px;left:4px;font-size:9px;color:#ddd}
+#help{position:absolute;left:20px;bottom:22px;font-size:12px;line-height:1.6;background:rgba(20,32,50,.58);padding:8px 10px;border-radius:8px}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(rgba(77,168,255,.15),rgba(20,60,100,.55));z-index:5}.card{width:min(420px,calc(100% - 40px));text-align:center;color:white;text-shadow:0 3px 5px rgba(0,0,0,.55)}.logo{font-size:72px;line-height:.8;font-weight:1000;letter-spacing:-5px;margin-bottom:28px}.logo span{color:#74a53c}.card p{margin:0 0 20px;font-weight:bold}button{border:0;border-radius:10px;padding:14px 24px;font-size:17px;font-weight:bold;color:white;background:#6da63d;box-shadow:0 5px 0 #3d6824;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 2px 0 #3d6824}
+.touch{display:none;position:absolute;pointer-events:auto}.joy{left:22px;bottom:95px;width:118px;height:118px;border-radius:50%;background:rgba(20,32,50,.25);border:2px solid rgba(255,255,255,.25)}#knob{position:absolute;width:50px;height:50px;border-radius:50%;left:34px;top:34px;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.6)}#jump{right:28px;bottom:100px;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.6);display:grid;place-items:center;font-size:25px}
+@media(max-width:800px),(pointer:coarse){#help{display:none}.touch{display:block}.slot{width:43px;height:43px}.slot .cube{width:24px;height:24px}.key{display:none}#hotbar{bottom:18px}#title{font-size:16px}#pos{display:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+<div id="title" class="badge">BLOCKWORLD</div><div id="pos" class="badge"></div><div id="cross"></div>
+<div id="help" class="badge">WASD bewegen · Maus schauen<br>Linksklick abbauen · Rechtsklick bauen · Leertaste springen · 1–5 wählen</div>
+<div id="hotbar"></div>
+<div class="touch joy" id="joy"><div id="knob"></div></div><div class="touch" id="jump">↑</div>
+</div>
+<div id="start"><div class="card"><div class="logo">BLOCK<span>WORLD</span></div><p>Baue deine eigene Welt</p><button id="play">SPIELEN</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,selected=0,time=0,keys={},yaw=0,pitch=0,playing=false,last=0,touchLook=null,joy={x:0,y:0};
+const types=[['Gras','#55a83d'],['Erde','#8a5a32'],['Stein','#7d8283'],['Holz','#a87945'],['Sand','#dcca75']];
+let blocks=new Map();
+function key(x,y,z){return x+','+y+','+z}function get(x,y,z){return blocks.get(key(Math.round(x),Math.round(y),Math.round(z)))}
+for(let x=-14;x<=14;x++)for(let z=-14;z<=14;z++){let h=1+Math.floor(1.5*Math.sin(x*.38)+1*Math.cos(z*.31));h=Math.max(0,h);for(let y=-1;y<h;y++)blocks.set(key(x,y,z),y==h-1?0:y>=h-3?1:2)}
+// simple cottage
+for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)if(Math.abs(x)==3||Math.abs(z)==3)for(let y=1;y<=3;y++)blocks.set(key(x,y,z),3);
+for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)blocks.set(key(x,4,z),3);
+for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)blocks.delete(key(x,1,z));
+let px=0,py=5,pz=9,vx=0,vy=0,vz=0,ground=false;
+const hot=document.getElementById('hotbar');types.forEach((t,i)=>{let s=document.createElement('div');s.className='slot'+(i===0?' active':'');s.innerHTML=`<span class="key">${i+1}</span><div class="cube" style="background:${t[1]}"></div><b>${i===selected?'64':''}</b>`;s.onclick=()=>select(i);hot.appendChild(s)});
+function select(i){selected=i;[...hot.children].forEach((e,j)=>e.classList.toggle('active',j===i))}
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=canvas.width=Math.floor(innerWidth*d);H=canvas.height=Math.floor(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+function project(x,y,z){x-=px;y-=py;z-=pz;let c=Math.cos(yaw),s=Math.sin(yaw);let rx=x*c-z*s,rz=x*s+z*c;let cp=Math.cos(pitch),sp=Math.sin(pitch);let yy=y*cp-rz*sp,zz=y*sp+rz*cp;let f=innerHeight*.85;if(zz<.15)return null;let sc=f/zz;return [innerWidth/2+rx*sc,innerHeight/2-yy*sc,sc]}
+function face(a,b,c,d,dist,color,stroke){ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.closePath();ctx.fillStyle=color;ctx.fill();if(dist<18){ctx.strokeStyle='rgba(40,40,40,.12)';ctx.stroke()}}
+function shade(hex,v){let n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return `rgb(${r*v|0},${g*v|0},${b*v|0})`}
+function render(){ctx.clearRect(0,0,innerWidth,innerHeight);let sky=ctx.createLinearGradient(0,0,0,innerHeight);sky.addColorStop(0,'#57acee');sky.addColorStop(.7,'#bfe4ff');sky.addColorStop(1,'#e9f2cf');ctx.fillStyle=sky;ctx.fillRect(0,0,innerWidth,innerHeight);ctx.fillStyle='#f2f5f6';ctx.beginPath();ctx.arc(innerWidth*.78,innerHeight*.16,36,0,7);ctx.arc(innerWidth*.78+34,innerHeight*.16+7,28,0,7);ctx.fill();
+let verts=[];for(let [k,t] of blocks){let p=k.split(',').map(Number),x=p[0],y=p[1],z=p[2];let ps={};for(let [name,v] of [['b',[-.5,-.5,-.5]],['br',[.5,-.5,-.5]],['tr',[.5,.5,-.5]],['tl',[-.5,.5,-.5]],['bb',[-.5,-.5,.5]],['bbr',[.5,-.5,.5]],['tbr',[.5,.5,.5]],['tbl',[-.5,.5,.5]]])ps[name]=project(x+v[0],y+v[1],z+v[2]);if(!ps.b||!ps.tr)continue;let avg=(ps.b[2]+ps.tr[2])/2;let base=types[t][1];let faces=[];if(!get(x,y,z-1))faces.push([ps.b,ps.br,ps.tr,ps.tl,.8,'z']);if(!get(x,y,z+1))faces.push([ps.bb,ps.bbr,ps.tbr,ps.tbl,.55,'z']);if(!get(x-1,y,z))faces.push([ps.b,ps.bb,ps.tbl,ps.tl,.65,'x']);if(!get(x+1,y,z))faces.push([ps.br,ps.bbr,ps.tbr,ps.tr,.9,'x']);if(!get(x,y+1,z))faces.push([ps.tl,ps.tr,ps.tbr,ps.tbl,1,'y']);if(!get(x,y-1,z))faces.push([ps.b,ps.br,ps.bbr,ps.bb,.45,'y']);for(let f of faces)if(f.every(v=>v!==null))verts.push({d:avg,points:f.slice(0,4),col:shade(base,f[4]),dir:f[5]});}
+verts.sort((a,b)=>b.d-a.d);for(let v of verts)face(v.points[0],v.points[1],v.points[2],v.points[3],v.d,v.col,true);
+// subtle block grid highlight via bottom of selected ray isn't implemented; crosshair is enough
+}
+function solid(x,y,z){return !!get(Math.floor(x),Math.floor(y),Math.floor(z))}
+function collision(nx,ny,nz){for(let x=Math.floor(nx-.28);x<=Math.floor(nx+.28);x++)for(let y=Math.floor(ny-.9);y<=Math.floor(ny+.9);y++)for(let z=Math.floor(nz-.28);z<=Math.floor(nz+.28);z++)if(get(x,y,z)!==undefined)return true;return false}
+function step(dt){if(!playing)return;let fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y*.012*0;let rt=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x*.012*0;fw-=joy.y*1.2;rt+=joy.x*1.2;let cy=Math.cos(yaw),sy=Math.sin(yaw);let nx=px+( -fw*sy+rt*cy)*dt*4, nz=pz+(fw*cy+rt*sy)*dt*4;if(!collision(nx,py,nz)){px=nx;pz=nz}else{}vy-=18*dt;if(!collision(px,py+vy*dt,pz)){py+=vy*dt}else{if(vy<0)ground=true;vy=0}if((keys[' ']||keys.space)&&ground){vy=8;ground=false}let feet=Math.floor(py-.91);if(!collision(px,py,pz)&&py<-.9){py=5;vy=0}}
+function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;time+=dt;step(dt);render();document.getElementById('pos').textContent=`X ${px.toFixed(1)}  Y ${py.toFixed(1)}  Z ${pz.toFixed(1)} · ${selected+1}/${types.length}`;requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function ray(){let dx=-Math.sin(yaw)*Math.cos(pitch),dy=-Math.sin(pitch),dz=-Math.cos(yaw)*Math.cos(pitch);for(let d=.2;d<6;d+=.05){let x=Math.round(px+dx*d),y=Math.round(py+dy*d),z=Math.round(pz+dz*d);if(get(x,y,z)!==undefined)return{x,y,z,d}}return null}
+canvas.addEventListener('mousedown',e=>{if(!playing)return;if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();let r=ray();if(!r)return;if(e.button===0){blocks.delete(key(r.x,r.y,r.z))}else if(e.button===2){let dx=-Math.sin(yaw)*Math.cos(pitch),dy=-Math.sin(pitch),dz=-Math.cos(yaw)*Math.cos(pitch);let bx=Math.round(r.x-dx*.15),by=Math.round(r.y-dy*.15),bz=Math.round(r.z-dz*.15);if(Math.abs(bx-px)+Math.abs(by-py)+Math.abs(bz-pz)>1)blocks.set(key(bx,by,bz),selected)}});canvas.oncontextmenu=e=>e.preventDefault();
+document.addEventListener('pointerlockchange',()=>{playing=document.pointerLockElement===canvas||playing&&window.matchMedia('(pointer:coarse)').matches});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=Math.max(-1.45,Math.min(1.45,pitch-e.movementY*.0025))}else if(touchLook){yaw-=touchLook.dx*.008;pitch=Math.max(-1.45,Math.min(1.45,pitch-touchLook.dy*.008))}});
+addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if(/^Digit[1-5]$/.test(e.code))select(+e.code.slice(-1)-1);if(e.code==='Space')keys.space=true});addEventListener('keyup',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=false;if(e.code==='Space')keys.space=false});
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';if(matchMedia('(pointer:coarse)').matches)playing=true;else canvas.requestPointerLock()};
+const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');let joyId=null,joyBase;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyBase=[e.clientX,e.clientY];joyEl.setPointerCapture(e.pointerId)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let dx=e.clientX-joyBase[0],dy=e.clientY-joyBase[1];let m=Math.hypot(dx,dy),n=Math.max(34,m);dx=dx/n*34;dy=dy/n*34;joy.x=dx/34;joy.y=dy/34;knob.style.transform=`translate(${dx}px,${dy}px)`});function joyoff(e){if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;knob.style.transform=''}}joyEl.addEventListener('pointerup',joyoff);joyEl.addEventListener('pointercancel',joyoff);
+document.getElementById('jump').addEventListener('pointerdown',()=>keys.space=true);document.getElementById('jump').addEventListener('pointerup',()=>keys.space=false);
+canvas.addEventListener('touchstart',e=>{if(e.touches.length&&e.touches[0].clientX>innerWidth*.35){touchLook={x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,dy:0}}},{passive:true});canvas.addEventListener('touchmove',e=>{if(touchLook){let t=e.touches[0];touchLook.dx=t.clientX-touchLook.x;touchLook.dy=t.clientY-touchLook.y;touchLook.x=t.clientX;touchLook.y=t.clientY}},{passive:true});canvas.addEventListener('touchend',()=>touchLook=null);
+</script>
+</body>
+</html>
