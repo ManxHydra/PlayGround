@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,maximum-scale=1" />
+  <title>Blockworld</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+  <header id="top"><div class="brand"><span class="cube">■</span><span>BLOCKWORLD</span></div><div id="coords">X 0 · Y 0 · Z 0</div></header>
+  <div id="crosshair"><i></i><i></i></div>
+  <aside id="quest"><div class="quest-head"><span>DAILY QUEST</span><b>2 / 3</b></div><p>Gather wood blocks</p><div class="progress"><div></div></div></aside>
+  <div id="status"><div id="hearts"></div><div id="hunger"></div></div>
+  <nav id="hotbar"></nav>
+  <div id="start"><div class="panel"><div class="logo"><span>B</span><strong>BLOCKWORLD</strong></div><p>Mine · Craft · Build</p><button id="play">ENTER WORLD</button><small>WASD / ARROWS to move · Mouse to look · Left click mine · Right click place · 1–6 select block</small></div></div>
+  <div id="toast"></div>
+  <div id="touch"><div id="stick"><div id="knob"></div></div><button id="jump">↑</button></div>
+  <script src="game.js"></script>
+</body>
+</html>
